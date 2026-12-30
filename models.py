@@ -4,8 +4,8 @@ from typing import Optional
 from uuid import UUID, uuid4
 
 from pwdlib import PasswordHash
-from pydantic import EmailStr
-from sqlalchemy import Column, DateTime, func
+from pydantic import EmailStr, Field as PydanticField, field_validator
+from sqlalchemy import Column, DateTime, Enum as SAEnum, func
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlmodel import Field, Relationship, SQLModel
 
@@ -154,43 +154,36 @@ class ProductStatus(StrEnum):
     ARCHIVED = "archived"
 
 
-class ProductSubVariantBase(SQLModel):
-    size: str
-    quantity: int = Field(ge=0)
+class ProductSize(StrEnum):
+    """Standard apparel sizes (API values are lowercase)."""
 
-
-class ProductSubVariant(ProductSubVariantBase, table=True):
-    id: UUID | None = Field(
-        default_factory=uuid4,
-        sa_column=Column(
-            PG_UUID(as_uuid=True), primary_key=True, unique=True, nullable=False
-        ),
-    )
-    product_variant_id: UUID = Field(foreign_key="productvariant.id", nullable=False)
-    product_variant: Optional["ProductVariant"] = Relationship(
-        back_populates="sub_variants"
-    )
-    order_items: list["OrderItem"] = Relationship(back_populates="product_sub_variant")
-    cart_items: list["CartItem"] = Relationship(back_populates="product_sub_variant")
-
-
-class ProductSubVariantCreate(ProductSubVariantBase):
-    pass
-
-
-class ProductSubVariantRead(ProductSubVariantBase):
-    id: UUID
-    product_variant_id: UUID
+    XXS = "xxs"
+    XS = "xs"
+    S = "s"
+    M = "m"
+    L = "l"
+    XL = "xl"
+    XXL = "xxl"
+    XXXL = "xxxl"
 
 
 class ProductVariantBase(SQLModel):
-    name: str
-    image_url: str
-    color: str
+    size: ProductSize
     quantity: int = Field(ge=0)
 
 
 class ProductVariant(ProductVariantBase, table=True):
+    size: ProductSize = Field(
+        sa_column=Column(
+            SAEnum(
+                ProductSize,
+                values_callable=lambda enum: [member.value for member in enum],
+                native_enum=False,
+                length=8,
+            ),
+            nullable=False,
+        ),
+    )
     id: UUID | None = Field(
         default_factory=uuid4,
         sa_column=Column(
@@ -199,22 +192,17 @@ class ProductVariant(ProductVariantBase, table=True):
     )
     product_id: UUID = Field(foreign_key="product.id", nullable=False)
     product: Optional["Product"] = Relationship(back_populates="variants")
-    sub_variants: list["ProductSubVariant"] = Relationship(
-        back_populates="product_variant",
-        sa_relationship_kwargs={"cascade": "all, delete-orphan"},
-    )
     order_items: list["OrderItem"] = Relationship(back_populates="product_variant")
     cart_items: list["CartItem"] = Relationship(back_populates="product_variant")
 
 
 class ProductVariantCreate(ProductVariantBase):
-    sub_variants: list[ProductSubVariantCreate] | None = None
+    pass
 
 
 class ProductVariantRead(ProductVariantBase):
     id: UUID
     product_id: UUID
-    sub_variants: list["ProductSubVariantRead"] = Field(default_factory=list)
 
 
 class ProductBase(SQLModel):
@@ -261,7 +249,7 @@ class Product(ProductBase, table=True):
 
 
 class ProductCreate(ProductBase):
-    variants: list[ProductVariantCreate] | None = None
+    variants: list[ProductVariantCreate] = PydanticField(min_length=1)
     status: ProductStatus = ProductStatus.DRAFT
 
 
@@ -285,6 +273,15 @@ class ProductUpdate(SQLModel):
     quantity: int | None = Field(default=None, ge=0)
     variants: list[ProductVariantCreate] | None = None
     status: ProductStatus | None = None
+
+    @field_validator("variants")
+    @classmethod
+    def require_variants_when_provided(
+        cls, variants: list[ProductVariantCreate] | None
+    ) -> list[ProductVariantCreate] | None:
+        if variants is not None and len(variants) == 0:
+            raise ValueError("At least one size variant is required")
+        return variants
 
 
 class DashboardSummary(SQLModel):
@@ -523,13 +520,6 @@ class OrderItem(SQLModel, table=True):
     product_variant: Optional["ProductVariant"] = Relationship(
         back_populates="order_items"
     )
-    product_sub_variant_id: UUID | None = Field(
-        default=None,
-        foreign_key="productsubvariant.id",
-    )
-    product_sub_variant: Optional["ProductSubVariant"] = Relationship(
-        back_populates="order_items"
-    )
     quantity: int = Field(default=1, ge=1)
     price_at_purchase: int
 
@@ -543,8 +533,6 @@ class OrderItemRead(SQLModel):
     product: "ProductRead"
     product_variant_id: UUID | None = None
     product_variant: Optional["ProductVariantRead"] = None
-    product_sub_variant_id: UUID | None = None
-    product_sub_variant: Optional["ProductSubVariantRead"] = None
     quantity: int
     price_at_purchase: int
 
@@ -612,20 +600,12 @@ class CartItem(CartItemBase, table=True):
     product_variant: Optional["ProductVariant"] = Relationship(
         back_populates="cart_items"
     )
-    product_sub_variant_id: UUID | None = Field(
-        default=None,
-        foreign_key="productsubvariant.id",
-    )
-    product_sub_variant: Optional["ProductSubVariant"] = Relationship(
-        back_populates="cart_items"
-    )
     total_price: int
 
 
 class CartItemCreate(CartItemBase):
     product_id: UUID
     product_variant_id: UUID | None = None
-    product_sub_variant_id: UUID | None = None
 
 
 class CartItemUpdate(SQLModel):
@@ -641,8 +621,6 @@ class CartItemRead(CartItemBase):
     product: "ProductRead"
     product_variant_id: UUID | None = None
     product_variant: Optional["ProductVariantRead"] = None
-    product_sub_variant_id: UUID | None = None
-    product_sub_variant: Optional["ProductSubVariantRead"] = None
     total_price: int
 
 

@@ -30,7 +30,6 @@ def get_or_create_cart(session: SessionDep, current_user: User) -> Cart:
         .options(
             selectinload(Cart.items).selectinload(CartItem.product),
             selectinload(Cart.items).selectinload(CartItem.product_variant),
-            selectinload(Cart.items).selectinload(CartItem.product_sub_variant),
             selectinload(Cart.user),
         )
     ).first()
@@ -68,7 +67,6 @@ def _add_or_merge_cart_item(
             CartItem.cart_id == cart.id,
             CartItem.product_id == item.product_id,
             CartItem.product_variant_id == item.product_variant_id,
-            CartItem.product_sub_variant_id == item.product_sub_variant_id,
         )
     ).first()
 
@@ -84,7 +82,6 @@ def _add_or_merge_cart_item(
             cart_id=cart.id,
             product_id=item.product_id,
             product_variant_id=item.product_variant_id,
-            product_sub_variant_id=item.product_sub_variant_id,
             quantity=item.quantity,
             total_price=item.quantity * product.price,
         )
@@ -110,7 +107,6 @@ def create_cart_item(
         session,
         product,
         item.product_variant_id,
-        item.product_sub_variant_id,
         item.quantity,
     )
 
@@ -130,7 +126,6 @@ def create_cart_item(
         .options(
             selectinload(CartItem.product),
             selectinload(CartItem.product_variant),
-            selectinload(CartItem.product_sub_variant),
         )
     ).one()
 
@@ -148,7 +143,6 @@ def get_cart(
         .options(
             selectinload(Cart.items).selectinload(CartItem.product),
             selectinload(Cart.items).selectinload(CartItem.product_variant),
-            selectinload(Cart.items).selectinload(CartItem.product_sub_variant),
             selectinload(Cart.user),
         )
     ).first()
@@ -179,7 +173,6 @@ def update_cart_item(
         .options(
             selectinload(CartItem.product),
             selectinload(CartItem.product_variant),
-            selectinload(CartItem.product_sub_variant),
         )
     ).first()
     if not updated_item:
@@ -195,7 +188,6 @@ def update_cart_item(
         session,
         updated_item.product,
         updated_item.product_variant_id,
-        updated_item.product_sub_variant_id,
         requested_quantity,
     )
     updated_item.sqlmodel_update(item_update.model_dump(exclude_unset=True))

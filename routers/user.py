@@ -176,9 +176,6 @@ def get_users(
             selectinload(User.orders)
             .selectinload(Order.order_items)
             .selectinload(OrderItem.product_variant),
-            selectinload(User.orders)
-            .selectinload(Order.order_items)
-            .selectinload(OrderItem.product_sub_variant),
         )
         .order_by(User.created_at.desc())
     )

@@ -35,7 +35,6 @@ router = APIRouter(prefix="/order", tags=["Orders"])
 _ORDER_READ_OPTIONS = (
     selectinload(Order.order_items).selectinload(OrderItem.product),
     selectinload(Order.order_items).selectinload(OrderItem.product_variant),
-    selectinload(Order.order_items).selectinload(OrderItem.product_sub_variant),
     selectinload(Order.user),
 )
 
@@ -76,7 +75,6 @@ def create_order(
         .options(
             selectinload(Cart.items).selectinload(CartItem.product),
             selectinload(Cart.items).selectinload(CartItem.product_variant),
-            selectinload(Cart.items).selectinload(CartItem.product_sub_variant),
         )
     ).first()
     if not cart or not cart.items:
@@ -97,14 +95,12 @@ def create_order(
             session,
             product,
             cart_item.product_variant_id,
-            cart_item.product_sub_variant_id,
             cart_item.quantity,
         )
         order_items.append(
             OrderItem(
                 product_id=cart_item.product_id,
                 product_variant_id=cart_item.product_variant_id,
-                product_sub_variant_id=cart_item.product_sub_variant_id,
                 quantity=cart_item.quantity,
                 price_at_purchase=product.price,  # snapshot unit price
             )

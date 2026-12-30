@@ -42,19 +42,14 @@ def _serialize_order_items(order: Order, image_base_url: str) -> list[dict]:
     for order_item in order.order_items:
         product = order_item.product
         variant = order_item.product_variant
-        sub_variant = order_item.product_sub_variant
-        image_path = None
-        if variant and variant.image_url:
-            image_path = variant.image_url
-        elif product and product.image_url:
-            image_path = product.image_url
+        image_path = product.image_url if product and product.image_url else None
         items.append(
             {
                 "name": product.name if product else "Item",
                 "price": format_naira(order_item.price_at_purchase),
                 "quantity": order_item.quantity,
-                "variant": variant.name if variant else "",
-                "sub_variant": sub_variant.size if sub_variant else "",
+                "variant": "",
+                "sub_variant": variant.size if variant else "",
                 "image_url": image_service.get_image_url(image_path, image_base_url)
                 or "",
             }
@@ -106,7 +101,6 @@ def schedule_order_confirmation_email(
         .options(
             selectinload(Order.order_items).selectinload(OrderItem.product),
             selectinload(Order.order_items).selectinload(OrderItem.product_variant),
-            selectinload(Order.order_items).selectinload(OrderItem.product_sub_variant),
             selectinload(Order.user),
         )
     ).first()

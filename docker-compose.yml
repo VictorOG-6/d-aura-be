@@ -37,6 +37,8 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+    # Bind-mount overwrites image file modes; invoke via sh so +x is not required.
+    command: ["sh", "scripts/start.sh"]
     restart: unless-stopped
 
   postgres:
