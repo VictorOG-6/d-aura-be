@@ -8,6 +8,27 @@ from starlette.middleware.sessions import SessionMiddleware
 from routers import auth, cart, dashboard, image, order, payment, product, review, user
 from services.image_service import image_service
 
+
+def get_cors_origins() -> list[str]:
+    origins: list[str] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ]
+
+  def add_origin(value: str | None) -> None:
+        if not value:
+            return
+        normalized = value.strip().rstrip("/")
+        if normalized and normalized not in origins:
+            origins.append(normalized)
+
+    add_origin(os.getenv("FRONTEND_URL"))
+    for part in os.getenv("CORS_ORIGINS", "").split(","):
+        add_origin(part)
+
+    return origins
+
+
 app = FastAPI()
 
 app.add_middleware(
@@ -24,7 +45,7 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:3000",
         "http://127.0.0.1:3000",
-        "https://daura-drab.vercel.app/",
+        "https://daura-drab.vercel.app",
     ],
     allow_credentials=True,
     allow_headers=["*"],
