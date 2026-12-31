@@ -1,6 +1,7 @@
 import os
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
+from urllib.parse import urlencode
 
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -110,26 +111,14 @@ async def auth_google(request: Request, session: SessionDep):
             detail=f"Error during authentication: {str(e)}",
         )
 
-    response = RedirectResponse(f"{FRONTEND_URL}/auth", status_code=302)
-
-    response.set_cookie(
-        key="access_token",
-        value=access_token,
-        httponly=True,
-        secure=False,  # True in production
-        samesite="lax",
-        max_age=60 * 15,  # 15 minutes
+    frontend_base = (FRONTEND_URL or "").rstrip("/")
+    query = urlencode(
+        {
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+        }
     )
-
-    response.set_cookie(
-        key="refresh_token",
-        value=refresh_token,
-        httponly=True,
-        secure=False,
-        samesite="lax",
-        max_age=60 * 60 * 24 * 7,  # 7 days
-    )
-    return response
+    return RedirectResponse(f"{frontend_base}/auth?{query}", status_code=302)
 
 
 @router.post("/login", response_model=AuthModel)
