@@ -158,8 +158,20 @@ class ImageService:
         if not image_path:
             return None
         if image_path.startswith(("http://", "https://")):
+            public_base = os.getenv("PUBLIC_API_URL", "").strip().rstrip("/")
+            if public_base:
+                try:
+                    from urllib.parse import urlparse
+
+                    parsed = urlparse(image_path)
+                    if parsed.hostname in {"localhost", "127.0.0.1"}:
+                        return f"{public_base}{parsed.path}"
+                except Exception:
+                    pass
             return image_path
-        return f"{base_url}/uploads/{image_path}"
+        public_base = os.getenv("PUBLIC_API_URL", "").strip().rstrip("/")
+        media_base = public_base or base_url.rstrip("/")
+        return f"{media_base}/uploads/{image_path}"
 
 
 image_service = ImageService()
